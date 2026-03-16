@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Results - AI Urban Change Detection{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <h2 class="text-center mb-5">Change Detection Results</h2>
+    
+    <div id="resultsContainer">
+        <div class="card shadow mb-4">
+            <div class="card-body">
+                <h4 class="card-title">Detection Statistics</h4>
+                <div class="row g-3" id="statsContainer">
+                    <!-- Statistics will be loaded here -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="card shadow mb-4">
+            <div class="card-body">
+                <h4 class="card-title">Visualization</h4>
+                <div class="text-center">
+                    <img id="resultImage" class="img-fluid" style="max-width: 100%; height: auto;">
+                </div>
+            </div>
+        </div>
+        
+        <div class="text-center">
+            <a href="{{ url_for('upload_page') }}" class="btn btn-primary btn-lg">
+                <i class="bi bi-arrow-left"></i> Upload New Images
+            </a>
+            <button id="downloadReportBtn" class="btn btn-outline-secondary btn-lg ms-2">
+                <i class="bi bi-download"></i> Download Report
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    async function loadAndRender() {
+        const resultId = sessionStorage.getItem('detectionResultId');
+        if (!resultId) {
+            window.location.href = '/upload';
+            return;
+        }
+
+        let data;
+        try {
+            const resp = await fetch(`/api/result/${encodeURIComponent(resultId)}`);
+            data = await resp.json();
+            if (!data.success) {
+                throw new Error(data.error || 'Failed to load result');
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Result expired or could not be loaded. Please run detection again.');
+            window.location.href = '/upload';
+            return;
+        }
+
+        // Display statistics
+        const statsHTML = `
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded">
+                    <h6>Change Type</h6>
+                    <p class="mb-0 fw-bold">${data.change_type}</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3 bg-info text-white rounded">
+                    <h6>Change Ratio</h6>
+                    <p class="mb-0 fw-bold">${data.change_ratio}%</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3 bg-success text-white rounded">
+                    <h6>Confidence</h6>
+                    <p class="mb-0 fw-bold">${data.model_confidence}</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded">
+                    <h6>Change Pixels</h6>
+                    <p class="mb-0">${data.change_pixels.toLocaleString()}</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded">
+                    <h6>Total Pixels</h6>
+                    <p class="mb-0">${data.total_pixels.toLocaleString()}</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded">
+                    <h6>Processing Time</h6>
+                    <p class="mb-0">${data.processing_time}s</p>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('statsContainer').innerHTML = statsHTML;
+        
+        // Display visualization (base64)
+        if (data.visualization) {
+            document.getElementById('resultImage').src = data.visualization;
+        }
+        
+        // Hook up Download Report button
+        document.getElementById('downloadReportBtn').addEventListener('click', async () => {
+            try {
+                const resp = await fetch('/download_report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const blob = await resp.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `change_detection_report_${Date.now()}.html`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (e) {
+                console.error(e);
+                alert('Failed to download report.');
+            }
+        });
+    }
+
+    loadAndRender();
+</script>
+{% endblock %}
+
+
