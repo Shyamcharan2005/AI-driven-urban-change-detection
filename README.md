@@ -1,4 +1,4 @@
-# AI-Driven Urban Change Detection
+# AI-Based Monitoring of Urban Development using high resolution drone imagery
 
 A deep learning-based system for detecting urban changes using satellite imagery, built with PyTorch and Flask for academic research at CMR Technical Campus.
 
